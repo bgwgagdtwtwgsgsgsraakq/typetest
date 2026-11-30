@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>typetest — typing speed test</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --text: #e6e9ef;
+    --dim: #8b93a3;
+    --accent: #7c6cff;
+    --good: #4ade80;
+    --bad: #f87171;
+    --caret: #facc15;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "SF Mono", "Cascadia Code", Consolas, monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  header { margin-bottom: 32px; text-align: center; }
+  header h1 { font-size: 1.4rem; letter-spacing: 2px; }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--dim); font-size: 0.8rem; margin-top: 6px; }
+
+  .stats {
+    display: flex;
+    gap: 32px;
+    margin-bottom: 28px;
+    opacity: 0.4;
+    transition: opacity 0.3s;
+  }
+  .stats.live { opacity: 1; }
+  .stat { text-align: center; min-width: 80px; }
+  .stat .value { font-size: 2rem; font-weight: 700; }
+  .stat .label { font-size: 0.7rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+
+  .words {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 28px 32px;
+    max-width: 760px;
+    width: 100%;
+    font-size: 1.35rem;
+    line-height: 2.1;
+    user-select: none;
+    cursor: text;
+    position: relative;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+  }
+  .word { display: inline-block; margin-right: 12px; border-radius: 4px; }
+  .word.current { background: rgba(124,108,255,0.12); }
+  .char { color: var(--dim); transition: color 0.08s; }
+  .char.correct { color: var(--text); }
+  .char.wrong { color: var(--bad); text-decoration: underline; }
+  .caret {
+    display: inline-block;
+    width: 2px;
+    height: 1.4em;
+    background: var(--caret);
+    vertical-align: text-bottom;
+    animation: blink 1s steps(1) infinite;
+    border-radius: 1px;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .restart {
+    margin-top: 32px;
+    background: none;
+    border: 1px solid var(--dim);
+    color: var(--dim);
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 10px 22px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .restart:hover { border-color: var(--accent); color: var(--accent); }
+
+  .result {
+    display: none;
+    text-align: center;
+    margin-top: 32px;
+  }
+  .result.show { display: block; }
+  .result .big { font-size: 3rem; font-weight: 700; color: var(--accent); }
+  .result .sub { color: var(--dim); margin-top: 8px; font-size: 0.9rem; }
+  .result .grade { margin-top: 14px; font-size: 1rem; color: var(--good); }
+
+  input.hidden-input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>type<span>test</span></h1>
+  <p>Click the words and start typing — ESC or the button to restart</p>
+</header>
+
+<div class="stats" id="stats">
+  <div class="stat"><div class="value" id="wpm">0</div><div class="label">WPM</div></div>
+  <div class="stat"><div class="value" id="acc">100%</div><div class="label">Accuracy</div></div>
+  <div class="stat"><div class="value" id="time">0s</div><div class="label">Time</div></div>
+</div>
+
+<div class="words" id="words" tabindex="0"></div>
+<input class="hidden-input" id="hiddenInput" autocomplete="off">
+
+<div class="result" id="result">
+  <div class="big" id="finalWpm">0 WPM</div>
+  <div class="sub" id="finalDetail"></div>
+  <div class="grade" id="grade"></div>
+</div>
+
+<button class="restart" id="restart">↻ restart</button>
+
+<script>
+const TEXTS = [
+  "the quick brown fox jumps over the lazy dog while the sun sets slowly behind the hills and the river keeps flowing without a care in the world",
+  "clean code always looks like it was written by someone who cares and good software is the result of thousands of small careful decisions",
+  "there is something deeply satisfying about typing fast on a good keyboard while ideas flow from your mind straight into the machine",
+  "practice does not make perfect but it certainly makes progress and every great developer was once a beginner who refused to give up"
+];
+
+const wordsEl = document.getElementById('words');
+const hiddenInput = document.getElementById('hiddenInput');
+const statsEl = document.getElementById('stats');
+const resultEl = document.getElementById('result');
+
+let words = [];
+let wordIndex = 0;
+let charIndex = 0;
+let typedChars = 0;
+let correctChars = 0;
+let started = false;
+let startTime = 0;
+let timerInterval = null;
+let finished = false;
+
+function pickText() {
+  return TEXTS[Math.floor(Math.random() * TEXTS.length)];
+}
+
+function render(text) {
+  wordsEl.innerHTML = '';
+  words = text.split(' ').map((w, wi) => {
+    const wordSpan = document.createElement('span');
+    wordSpan.className = 'word' + (wi === 0 ? ' current' : '');
+    const chars = [...w].map(c => {
+      const s = document.createElement('span');
+      s.className = 'char';
+      s.textContent = c;
+      wordSpan.appendChild(s);
+      return s;
+    });
+    wordsEl.appendChild(wordSpan);
+    wordsEl.appendChild(document.createTextNode(' '));
+    return chars;
+  });
+  wordIndex = 0;
+  charIndex = 0;
+  drawCaret();
+}
+
+function drawCaret() {
+  document.querySelectorAll('.caret').forEach(c => c.remove());
+  if (finished) return;
+  const caret = document.createElement('span');
+  caret.className = 'caret';
+  const word = words[wordIndex];
+  if (charIndex < word.length) {
+    word[charIndex].before(caret);
+  } else {
+    const wordSpan = word[0].parentElement;
+    wordSpan.appendChild(caret);
+  }
+}
+
+function startTimer() {
+  started = true;
+  startTime = Date.now();
+  statsEl.classList.add('live');
+  timerInterval = setInterval(updateStats, 250);
+}
+
+function elapsed() {
+  return (Date.now() - startTime) / 1000;
+}
+
+function currentWpm() {
+  const mins = elapsed() / 60;
+  if (mins <= 0) return 0;
+  return Math.round((correctChars / 5) / mins);
+}
+
+function updateStats() {
+  document.getElementById('wpm').textContent = currentWpm();
+  const acc = typedChars === 0 ? 100 : Math.round((correctChars / typedChars) * 100);
+  document.getElementById('acc').textContent = acc + '%';
+  document.getElementById('time').textContent = Math.floor(elapsed()) + 's';
+}
+
+function handleInput(e) {
+  if (finished) return;
+  const word = words[wordIndex];
+
+  if (e.inputType === 'deleteContentBackward') {
+    if (charIndex > 0) {
+      charIndex--;
+      word[charIndex].className = 'char';
+      typedChars = Math.max(0, typedChars - 1);
+    } else if (wordIndex > 0) {
+      // jump back to previous word end
+      document.querySelectorAll('.word')[wordIndex].classList.remove('current');
+      wordIndex--;
+      charIndex = words[wordIndex].length;
+      document.querySelectorAll('.word')[wordIndex].classList.add('current');
+    }
+    drawCaret();
+    return;
+  }
+
+  const data = e.data;
+  if (!data) return;
+
+  if (!started) startTimer();
+
+  for (const ch of data) {
+    if (ch === ' ') {
+      // commit word
+      word.forEach(c => { if (c.className === 'char') { c.className = 'char wrong'; typedChars++; } });
+      const typed = charIndex;
+      if (typed < word.length) {
+        // skipped chars count as wrong
+        typedChars += word.length - typed;
+      }
+      document.querySelectorAll('.word')[wordIndex].classList.remove('current');
+      wordIndex++;
+      charIndex = 0;
+      if (wordIndex >= words.length) {
+        finish();
+        return;
+      }
+      document.querySelectorAll('.word')[wordIndex].classList.add('current');
+      drawCaret();
+      return; // swallow rest
+    }
+
+    if (charIndex < word.length) {
+      const expected = word[charIndex].textContent;
+      if (ch === expected) {
+        word[charIndex].className = 'char correct';
+        correctChars++;
+      } else {
+        word[charIndex].className = 'char wrong';
+      }
+      typedChars++;
+      charIndex++;
+    }
+    // ignore extra chars beyond word length
+  }
+  drawCaret();
+  updateStats();
+}
+
+function gradeFor(wpm) {
+  if (wpm >= 80) return '🔥 keyboard on fire';
+  if (wpm >= 60) return '⚡ seriously fast';
+  if (wpm >= 45) return '💪 above average';
+  if (wpm >= 30) return '👍 solid pace';
+  return '🌱 keep practicing';
+}
+
+function finish() {
+  finished = true;
+  clearInterval(timerInterval);
+  updateStats();
+  drawCaret();
+  const wpm = currentWpm();
+  const acc = typedChars === 0 ? 100 : Math.round((correctChars / typedChars) * 100);
+  document.getElementById('finalWpm').textContent = wpm + ' WPM';
+  document.getElementById('finalDetail').textContent =
+    `${acc}% accuracy · ${Math.floor(elapsed())}s · ${words.length} words`;
+  document.getElementById('grade').textContent = gradeFor(wpm);
+  resultEl.classList.add('show');
+}
+
+function reset() {
+  clearInterval(timerInterval);
+  typedChars = 0;
+  correctChars = 0;
+  started = false;
+  finished = false;
+  resultEl.classList.remove('show');
+  statsEl.classList.remove('live');
+  document.getElementById('wpm').textContent = '0';
+  document.getElementById('acc').textContent = '100%';
+  document.getElementById('time').textContent = '0s';
+  hiddenInput.value = '';
+  render(pickText());
+}
+
+wordsEl.addEventListener('click', () => hiddenInput.focus());
+hiddenInput.addEventListener('input', handleInput);
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { reset(); return; }
+  // forward printable keys to input if not focused
+  if (document.activeElement !== hiddenInput && e.key.length === 1) {
+    hiddenInput.focus();
+  }
+});
+
+document.getElementById('restart').addEventListener('click', reset);
+
+reset();
+wordsEl.focus();
+</script>
+</body>
+</html>
