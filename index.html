@@ -479,7 +479,6 @@
   .btn-primary:hover { background: #ffc746; }
 
   footer {
-    margin-top: calc(var(--space-2) * -1);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--color-text-muted);
@@ -565,11 +564,14 @@
   <div class="stage-wrap">
     <div class="stage" id="stage">
       <div class="progress" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+
       <div class="viewport" id="viewport">
         <div class="track" id="track"></div>
       </div>
+
       <input class="hidden-input" id="typer" type="text" inputmode="text" autocomplete="off"
              autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing input">
+
       <div class="hint-row">
         <span id="status">start typing to begin</span>
         <span class="keys">
@@ -578,39 +580,39 @@
         <button type="button" class="ghost-btn" id="restartBtn">restart</button>
       </div>
 
-    <div class="results" id="results" role="dialog" aria-modal="true" aria-labelledby="scoreLabel">
-      <div class="score">
-        <div class="score-label" id="scoreLabel">words per minute</div>
-        <div class="score-value" id="finalWpm">0</div>
-        <div class="score-sub" id="finalSub">raw 0 · acc 100%</div>
-        <div class="verdict" id="verdict"></div>
-        <div class="best" id="bestLine"></div>
-      </div>
-      <div class="breakdown">
-        <div class="chart-box"><canvas id="chart" aria-hidden="true"></canvas></div>
-        <div class="metrics">
-          <div><div class="metric-label">raw</div><div class="metric-value" id="mRaw">0</div></div>
-          <div><div class="metric-label">accuracy</div><div class="metric-value" id="mAcc">100%</div></div>
-          <div><div class="metric-label">consistency</div><div class="metric-value" id="mCons">—</div></div>
-          <div><div class="metric-label">time</div><div class="metric-value" id="mTime">0s</div></div>
-          <div><div class="metric-label">correct</div><div class="metric-value" id="mCorrect">0</div></div>
-          <div><div class="metric-label">incorrect</div><div class="metric-value" id="mIncorrect">0</div></div>
-          <div><div class="metric-label">extra</div><div class="metric-value" id="mExtra">0</div></div>
-          <div><div class="metric-label">missed</div><div class="metric-value" id="mMissed">0</div></div>
+      <div class="results" id="results" role="dialog" aria-modal="true" aria-labelledby="scoreLabel">
+        <div class="score">
+          <div class="score-label" id="scoreLabel">words per minute</div>
+          <div class="score-value" id="finalWpm">0</div>
+          <div class="score-sub" id="finalSub">raw 0 · acc 100%</div>
+          <div class="verdict" id="verdict"></div>
+          <div class="best" id="bestLine"></div>
         </div>
-        <div class="result-actions">
-          <button type="button" class="btn-primary" id="nextBtn">next test <span aria-hidden="true">↵</span></button>
-          <button type="button" class="ghost-btn" id="repeatBtn">repeat</button>
+        <div class="breakdown">
+          <div class="chart-box"><canvas id="chart" aria-hidden="true"></canvas></div>
+          <div class="metrics">
+            <div><div class="metric-label">raw</div><div class="metric-value" id="mRaw">0</div></div>
+            <div><div class="metric-label">accuracy</div><div class="metric-value" id="mAcc">100%</div></div>
+            <div><div class="metric-label">consistency</div><div class="metric-value" id="mCons">—</div></div>
+            <div><div class="metric-label">time</div><div class="metric-value" id="mTime">0s</div></div>
+            <div><div class="metric-label">correct</div><div class="metric-value" id="mCorrect">0</div></div>
+            <div><div class="metric-label">incorrect</div><div class="metric-value" id="mIncorrect">0</div></div>
+            <div><div class="metric-label">extra</div><div class="metric-value" id="mExtra">0</div></div>
+            <div><div class="metric-label">missed</div><div class="metric-value" id="mMissed">0</div></div>
+          </div>
+          <div class="result-actions">
+            <button type="button" class="btn-primary" id="nextBtn">next test <span aria-hidden="true">↵</span></button>
+            <button type="button" class="ghost-btn" id="repeatBtn">repeat</button>
+          </div>
         </div>
       </div>
     </div>
-    </div>
-
-    <footer>
-      <span>single file · no build step</span>
-      <span id="bestFooter"></span>
-    </footer>
   </div>
+
+  <footer>
+    <span>single file · no build step</span>
+    <span id="bestFooter"></span>
+  </footer>
 </div>
 
 <p class="sr-only" aria-live="polite" id="liveRegion"></p>
